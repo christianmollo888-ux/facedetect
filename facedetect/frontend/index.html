@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facedetect - Identidad Digital Bancaria</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 0.95em;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            max-width: 640px;
+            margin: 0 auto 20px;
+            border-radius: 15px;
+            overflow: hidden;
+            background: #000;
+            aspect-ratio: 4/3;
+        }
+
+        #videoElement {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+
+        #canvasElement {
+            display: none;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+        }
+
+        .face-guide {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 280px;
+            height: 350px;
+            border: 3px solid rgba(255, 255, 255, 0.5);
+            border-radius: 150px;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+        }
+
+        .status-bar {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .status-item:last-child {
+            border-bottom: none;
+        }
+
+        .status-label {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .status-value {
+            font-family: monospace;
+            color: #6c757d;
+        }
+
+        .status-value.good {
+            color: #28a745;
+        }
+
+        .status-value.warning {
+            color: #ffc107;
+        }
+
+        .status-value.bad {
+            color: #dc3545;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #5a6268;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .message.info {
+            background: #e7f3ff;
+            color: #0066cc;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .instructions {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        .instructions ol {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+
+        .instructions li {
+            margin-bottom: 5px;
+            color: #856404;
+        }
+
+        .config-panel {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .config-panel h3 {
+            margin-bottom: 15px;
+            color: #495057;
+        }
+
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .config-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .config-item label {
+            display: block;
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+
+        .config-item input,
+        .config-item select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.5em;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .face-guide {
+                width: 200px;
+                height: 250px;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Facedetect - Identidad Digital</h1>
+            <p>Prueba de Vida y Verificación Biométrica</p>
+        </div>
+
+        <div class="content">
+            <div class="instructions">
+                <strong>Instrucciones para la captura:</strong>
+                <ol>
+                    <li>Posicione su rostro dentro del óvalo guía</li>
+                    <li>Asegure buena iluminación (sin sombras)</li>
+                    <li>Parpadee naturalmente cuando se solicite</li>
+                    <li>Mueva ligeramente la cabeza según las indicaciones</li>
+                    <li>Mantenga el dispositivo estable durante la captura</li>
+                </ol>
+            </div>
+
+            <div class="video-container">
+                <video id="videoElement" autoplay playsinline></video>
+                <canvas id="canvasElement"></canvas>
+                <div class="overlay">
+                    <div class="face-guide"></div>
+                </div>
+            </div>
+
+            <div class="status-bar">
+                <div class="status-item">
+                    <span class="status-label">Estado:</span>
+                    <span class="status-value" id="statusState">Esperando inicio</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Progreso:</span>
+                    <div style="flex: 1; margin-left: 15px;">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Brillo:</span>
+                    <span class="status-value" id="statusBrightness">--</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Nitidez:</span>
+                    <span class="status-value" id="statusSharpness">--</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Rostro Detectado:</span>
+                    <span class="status-value" id="statusFace">--</span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-primary" id="btnStart">
+                    📸 Iniciar Captura
+                </button>
+                <button class="btn btn-secondary" id="btnStop" disabled>
+                    ⏹️ Detener
+                </button>
+            </div>
+
+            <div id="messageArea"></div>
+
+            <div class="config-panel">
+                <h3>⚙️ Configuración de Seguridad</h3>
+                <div class="config-grid">
+                    <div class="config-item">
+                        <label for="profileSelect">Perfil de Seguridad</label>
+                        <select id="profileSelect">
+                            <option value="strict">Estricto (Alto Riesgo)</option>
+                            <option value="standard" selected>Estándar</option>
+                            <option value="flexible">Flexible (Gama Baja)</option>
+                        </select>
+                    </div>
+                    <div class="config-item">
+                        <label for="earThreshold">Umbral Parpadeo (EAR)</label>
+                        <input type="number" id="earThreshold" value="0.25" step="0.05" min="0.1" max="0.5">
+                    </div>
+                    <div class="config-item">
+                        <label for="brightnessMin">Brillo Mínimo</label>
+                        <input type="number" id="brightnessMin" value="80" step="10" min="0" max="255">
+                    </div>
+                    <div class="config-item">
+                        <label for="blurThreshold">Umbral Nitidez</label>
+                        <input type="number" id="blurThreshold" value="100" step="10" min="0" max="300">
+                    </div>
+                </div>
+                <div style="margin-top: 15px; text-align: center;">
+                    <button class="btn btn-secondary" id="btnApplyConfig" style="display: inline-flex;">
+                        💾 Aplicar Configuración
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="facedetect.js"></script>
+    <script>
+        // Initialize the FaceDetect component
+        const faceDetect = new FaceDetectComponent();
+        
+        // DOM Elements
+        const btnStart = document.getElementById('btnStart');
+        const btnStop = document.getElementById('btnStop');
+        const btnApplyConfig = document.getElementById('btnApplyConfig');
+        const messageArea = document.getElementById('messageArea');
+        const progressFill = document.getElementById('progressFill');
+        const statusState = document.getElementById('statusState');
+        const statusBrightness = document.getElementById('statusBrightness');
+        const statusSharpness = document.getElementById('statusSharpness');
+        const statusFace = document.getElementById('statusFace');
+        const profileSelect = document.getElementById('profileSelect');
+        const earThresholdInput = document.getElementById('earThreshold');
+        const brightnessMinInput = document.getElementById('brightnessMin');
+        const blurThresholdInput = document.getElementById('blurThreshold');
+
+        let isInitialized = false;
+
+        // Show message helper
+        function showMessage(text, type = 'info') {
+            messageArea.innerHTML = `<div class="message ${type}">${text}</div>`;
+        }
+
+        // Update status helpers
+        function updateStatus(key, value, state = 'normal') {
+            const element = document.getElementById(`status${key}`);
+            if (element) {
+                element.textContent = value;
+                element.className = `status-value ${state}`;
+            }
+        }
+
+        function updateProgress(percent) {
+            progressFill.style.width = `${percent}%`;
+        }
+
+        // Initialize camera on page load
+        async function initializeCamera() {
+            try {
+                await faceDetect.initialize('videoElement', 'canvasElement');
+                isInitialized = true;
+                showMessage('✅ Cámara inicializada correctamente. Presione "Iniciar Captura" para comenzar.', 'success');
+                updateStatus('State', 'Listo', 'good');
+            } catch (error) {
+                showMessage(`❌ Error al inicializar cámara: ${error.message}`, 'error');
+                updateStatus('State', 'Error', 'bad');
+            }
+        }
+
+        // Start capture process
+        async function startCapture() {
+            if (!isInitialized) {
+                showMessage('❌ La cámara no está inicializada', 'error');
+                return;
+            }
+
+            btnStart.disabled = true;
+            btnStop.disabled = false;
+            updateProgress(0);
+            
+            try {
+                const result = await faceDetect.startCapture();
+                
+                showMessage(`✅ Captura exitosa! Imagen de ${result.dimensions.width}x${result.dimensions.height}px`, 'success');
+                updateStatus('State', 'Completado', 'good');
+                updateProgress(100);
+                
+                // Here you would typically upload the image to your backend
+                console.log('Capture result:', result);
+                
+            } catch (error) {
+                showMessage(`❌ Error en captura: ${error.message}`, 'error');
+                updateStatus('State', 'Fallido', 'bad');
+            } finally {
+                btnStart.disabled = false;
+                btnStop.disabled = true;
+            }
+        }
+
+        // Stop capture
+        function stopCapture() {
+            faceDetect.stopCapture();
+            showMessage('⏹️ Captura detenida', 'info');
+            updateStatus('State', 'Detenido', 'warning');
+            btnStart.disabled = false;
+            btnStop.disabled = true;
+        }
+
+        // Apply configuration
+        function applyConfiguration() {
+            const config = {
+                profile: profileSelect.value,
+                earThreshold: parseFloat(earThresholdInput.value),
+                brightnessMin: parseInt(brightnessMinInput.value),
+                blurThreshold: parseInt(blurThresholdInput.value)
+            };
+
+            faceDetect.updateConfig(config);
+            showMessage(`✅ Configuración aplicada: Perfil ${config.profile}`, 'success');
+        }
+
+        // Event listeners
+        faceDetect.on('onProgress', (data) => {
+            if (data.type === 'quality') {
+                const brightnessState = data.brightness.ok ? 'good' : 'bad';
+                const sharpnessState = data.sharpness.ok ? 'good' : 'bad';
+                const faceState = data.faceSize.ok ? 'good' : 'bad';
+                
+                updateStatus('Brightness', `${Math.round(data.brightness.value)}`, brightnessState);
+                updateStatus('Sharpness', `${Math.round(data.sharpness.value)}`, sharpnessState);
+                updateStatus('Face', data.faceSize.ok ? 'Sí' : 'No', faceState);
+                updateProgress(data.overall * 100);
+            } else {
+                updateStatus('State', `Verificando: ${data.step}`, 'warning');
+            }
+        });
+
+        faceDetect.on('onLivenessCheck', (data) => {
+            console.log('Liveness check:', data);
+        });
+
+        faceDetect.on('onCapture', (data) => {
+            console.log('Capture completed:', data);
+        });
+
+        faceDetect.on('onError', (data) => {
+            console.error('Error event:', data);
+        });
+
+        btnStart.addEventListener('click', startCapture);
+        btnStop.addEventListener('click', stopCapture);
+        btnApplyConfig.addEventListener('click', applyConfiguration);
+
+        // Initialize on page load
+        window.addEventListener('load', initializeCamera);
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            faceDetect.stopCapture();
+        });
+    </script>
+</body>
+</html>
